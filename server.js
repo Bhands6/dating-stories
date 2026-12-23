@@ -719,14 +719,39 @@ function usedGoogleFonts(html) {
   return found;
 }
 
-/** 为正文用到的字体生成 <link>（走站内代理，国内可达） */
+/** 非阻塞字体 CSS：以 print 媒体加载，加载完成后切回 all。
+ *  字体缓存未命中 / CDN 超时时不再阻塞整页渲染（先显示内容与回退字体，字体到了再换上）。 */
+const asyncFontLink = href =>
+  '<link rel="stylesheet" media="print" onload="this.media=\'all\'" href="' +
+  String(href).replace(/&/g, '&amp;') + '">';
+
+/** 为正文用到的字体生成非阻塞 <link>（走站内代理，国内可达） */
 function fontLinkTags(html) {
   const families = Object.values(usedGoogleFonts(html));
   if (!families.length) return '';
   return families.map(f =>
-    '<link rel="stylesheet" href="' +
-    proxyFontUrl('https://fonts.googleapis.com/css2?family=' + f + '&display=swap') + '">'
+    asyncFontLink(proxyFontUrl('https://fonts.googleapis.com/css2?family=' + f + '&display=swap'))
   ).join('\n') + '\n';
+}
+
+/** 把正文里已经写死的 <link rel=stylesheet route=font> 也改成非阻塞（保留原作者字体） */
+function makeFontLinksAsync(html) {
+  return String(html).replace(/<link\b[^>]*>/gi, tag => {
+    if (!/route=font/i.test(tag) || !/\brel\s*=\s*["']?stylesheet/i.test(tag)) return tag;
+    let t = tag.replace(/\s+media\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i, '')
+      .replace(/\s+onload\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i, '');
+    return t.replace(/^<link\b/i, '<link media="print" onload="this.media=\'all\'"');
+  });
+}
+
+/** 抽掉 CSS 里会阻塞渲染的 @import url(route=font...) ，由调用方输出成非阻塞 <link> */
+function extractFontImports(html) {
+  const links = [];
+  const out = String(html).replace(/@import\s+url\(\s*(["']?)(api\.php\?route=font[^)"']*)\1\s*\)\s*;?/gi, (m, q, href) => {
+    links.push(href.replace(/&amp;/g, '&'));
+    return '';
+  });
+  return { html: out, links };
 }
 
 /** 把正文/样式表里的 Google 字体地址全部换成站内代理地址 */
@@ -1050,9 +1075,14 @@ function serveRawStory(res, story, rawSource, theme) {
   const injectReveal = (rawSource == null);
   // CSS 选择器与 DOM 结构对不上时（AI 生成的 HTML 常见），把标题字体规则补到位
   body = shimOrphanFontRules(body);
+  // 字体 CSS 一律非阻塞加载：缓存未命中或 CDN 超时时，不再让整页空白干等
+  const fontImports = extractFontImports(body);
+  body = makeFontLinksAsync(fontImports.html);
+  const importLinks = fontImports.links.map(asyncFontLink).join('\n');
   // 垫片在前（本机字体兜底），Google CSS 在后（真字体覆盖同名定义，src 已带 local 前缀）
   // 主题桥接再往前放一节：它在最前面，作者样式表随后就能盖住它
-  const shim = themeBridgeCss(theme) + '<style>\n' + FONT_SHIM_CSS + '\n</style>\n' + fontLinkTags(body);
+  const shim = themeBridgeCss(theme) + '<style>\n' + FONT_SHIM_CSS + '\n</style>\n' + fontLinkTags(body)
+    + (importLinks ? '\n' + importLinks + '\n' : '');
   let html;
 
   // 作者上传的可能是完整网页（<!DOCTYPE html> / <html>）。这种情况原样输出，
