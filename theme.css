@@ -7,8 +7,8 @@
    theme.js 负责：首屏前挂 data-theme（防闪粉）、注入右上角切换器、
    同步标签页标题与 favicon（摸鱼伪装）、Alt+1~4 快捷键。
 
-   五条主题：
-       pink  （默认粉，页面原有配色，不动）
+   五条主题（默认 note · 摸鱼·笔记；:root 仍保留站点原本的粉色配色）：
+       pink  （粉色，站点原有配色，不动）
        excel （摸鱼·表格，Excel 风）
        code  （摸鱼·代码，VS Code / Catppuccin）
        word  （摸鱼·文档，Word 风）

@@ -3847,10 +3847,10 @@ const state = { filter: 'new', page: 1, perPage: 6, loading: false, hasMore: fal
     function currentSiteTheme() {
         try {
             if (window.SiteTheme && typeof window.SiteTheme.current === 'function') {
-                return window.SiteTheme.current() || 'pink';
+                return window.SiteTheme.current() || 'note';
             }
         } catch (e) { /* 读不到就退回 DOM 属性 */ }
-        return document.documentElement.getAttribute('data-theme') || 'pink';
+        return document.documentElement.getAttribute('data-theme') || 'note';
     }
 
     /** iframe 地址：跟随主题时带 theme，否则就是纯净的 raw（作者原样） */

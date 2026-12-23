@@ -11,22 +11,25 @@
    3) 摸鱼主题下同步伪装标签页标题与 favicon，恢复默认粉时还原
    4) Alt+1~5 快速切换（Alt+2 = 老板键，一秒变表格）
 
-   主题名：pink（默认）/ excel（表格）/ code（代码）/ word（文档）/ note（笔记）
+   默认主题：note（摸鱼 · 笔记）；选择存在 localStorage['yst-theme-v2']
+   主题名：pink（粉色）/ excel（表格）/ code（代码）/ word（文档）/ note（笔记）
    ============================================================ */
 (function () {
     'use strict';
 
-    var STORAGE_KEY = 'yst-theme';
+    var STORAGE_KEY = 'yst-theme-v2';
+    var LEGACY_KEY = 'yst-theme';          // 旧 key：默认主题还是粉色时使用
+    var DEFAULT_THEME = 'note';            // 默认主题：摸鱼 · 笔记
 
     var THEMES = {
-        pink:  { label: '主题', dot: '#e8556d', title: null },
+        pink:  { label: '粉色', dot: '#e8556d', title: null },
         excel: { label: '表格', dot: '#217346', title: '销售数据汇总-2026.xlsx - Excel' },
         code:  { label: '代码', dot: '#89b4fa', title: 'main.js - Visual Studio Code' },
         word:  { label: '文档', dot: '#2b579a', title: '季度工作总结.docx - Word' },
         note:  { label: '笔记', dot: '#89b4fa', title: 'README.md - Visual Studio Code' }
     };
 
-    var ORDER = ['pink', 'excel', 'code', 'word', 'note'];
+    var ORDER = ['note', 'pink', 'excel', 'code', 'word'];
 
     var FAVICON = {
         excel: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%23217346'/><text x='50' y='72' font-size='64' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>X</text></svg>",
@@ -44,11 +47,11 @@
     };
 
     var LABEL = {
-        pink: '默认 · 粉',
+        pink: '粉色',
         excel: '摸鱼 · 表格',
         code: '摸鱼 · 代码',
         word: '摸鱼 · 文档',
-        note: '摸鱼 · 笔记'
+        note: '默认 · 笔记'
     };
 
     var iconLink = null;
@@ -60,9 +63,17 @@
     function readStored() {
         try {
             var t = localStorage.getItem(STORAGE_KEY);
-            return THEMES[t] ? t : 'pink';
+            if (THEMES[t]) return t;
+            // 兼容旧 key：旧版本默认粉色时会把 'pink' 写进 localStorage，无法区分「默认」和「特意选的粉」，
+            // 统一按新默认 note 处理；明确选过其它摸鱼主题（excel/code/word/note）的继续沿用。
+            var old = localStorage.getItem(LEGACY_KEY);
+            if (old && old !== 'pink' && THEMES[old]) {
+                localStorage.setItem(STORAGE_KEY, old);
+                return old;
+            }
+            return DEFAULT_THEME;
         } catch (e) {
-            return 'pink';   /* 隐私模式下 localStorage 会抛错 */
+            return DEFAULT_THEME;   /* 隐私模式下 localStorage 会抛错 */
         }
     }
 
@@ -72,12 +83,15 @@
 
     /* ---------- 2) 应用主题（标题 / 图标 / 菜单状态） ---------- */
     function applyTheme(name) {
-        var key = THEMES[name] ? name : 'pink';
+        var key = THEMES[name] ? name : DEFAULT_THEME;
         current = key;
         document.documentElement.setAttribute('data-theme', key);
-        try { localStorage.setItem(STORAGE_KEY, key); } catch (e) { /* 忽略 */ }
+        try {
+            localStorage.setItem(STORAGE_KEY, key);
+            localStorage.removeItem(LEGACY_KEY);
+        } catch (e) { /* 忽略 */ }
 
-        /* 摸鱼主题伪装标签页标题；默认粉还原页面自己的标题 */
+        /* 摸鱼主题伪装标签页标题；粉色主题还原页面自己的标题 */
         var meta = THEMES[key];
         document.title = meta.title || originalTitle;
 
