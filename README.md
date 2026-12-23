@@ -119,8 +119,8 @@ docker compose up -d --build
 ├── admin.html          # 站长管理台（自带浅色/夜间皮肤，不依赖 theme.css/theme.js）
 ├── feedback.html       # 反馈建议页
 ├── terms / privacy / disclaimer.html
-├── theme.css           # 🔑 全站主题层（默认粉 + 摸鱼表格/代码/文档/笔记五套）
-├── theme.js            # 🔑 主题切换（防闪、注入切换器、Alt+1~5、标签页伪装）
+├── theme.css           # 🔑 全站主题层（默认纯白笔记 + 深色笔记/粉色/表格/代码/文档六套）
+├── theme.js            # 🔑 主题切换（防闪、注入切换器、Alt+1~6、标签页伪装）
 ├── md.js               # Markdown 渲染器（浏览器 + Node 共用，零依赖，先转义再拼标签）
 ├── server.js           # 🔑 后端（Node 零依赖，生产/本地同一份；前端仍调 /api.php?route=）
 ├── package.json        # npm start 入口（零依赖，无 node_modules）

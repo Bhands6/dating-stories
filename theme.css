@@ -7,13 +7,14 @@
    theme.js 负责：首屏前挂 data-theme（防闪粉）、注入右上角切换器、
    同步标签页标题与 favicon（摸鱼伪装）、Alt+1~4 快捷键。
 
-   五条主题（默认 note · 摸鱼·笔记；:root 仍保留站点原本的粉色配色）：
-       pink  （粉色，站点原有配色，不动）
-       excel （摸鱼·表格，Excel 风）
-       code  （摸鱼·代码，VS Code / Catppuccin）
-       word  （摸鱼·文档，Word 风）
-       note  （摸鱼·笔记，与 code 共用同一套深色编辑器外观；
-               区别在于 note 下所有 HTML 故事默认以「文本化」的纯文本显示）
+   六条主题（默认 note · 笔记·纯白；:root 仍保留站点原本的粉色配色）：
+       note     （默认，笔记·纯白：白底等宽字，HTML 故事默认文本化显示）
+       pink     （粉色，站点原有配色，不动）
+       excel    （摸鱼·表格，Excel 风）
+       code     （摸鱼·代码，VS Code / Catppuccin）
+       word     （摸鱼·文档，Word 风）
+       notedark （摸鱼·笔记·深色，与 code 共用同一套深色编辑器外观，
+                  同样默认文本化显示 HTML 故事）
 
    ⚠️ 维护约定：页面里新增颜色一律走这里的变量。
       写死 #hex / rgba(232,85,109,...) / background:white 只会在切主题时漏色，
@@ -144,7 +145,7 @@ html[data-theme="excel"] {
 /* ============================================================
    3. 主题 ②：代码（VS Code / Catppuccin Mocha）
    ============================================================ */
-:is(html[data-theme="code"], html[data-theme="note"]) {
+:is(html[data-theme="code"], html[data-theme="notedark"]) {
     --primary-rgb: 137, 180, 250;
     --primary: #89b4fa;
     --primary-light: #b4befe;
@@ -192,6 +193,123 @@ html[data-theme="excel"] {
 
     --font-body: 'Cascadia Code', 'Consolas', 'SF Mono', 'Menlo', 'Microsoft YaHei', monospace;
 }
+
+/* ============================================================
+   3.5 主题：笔记·纯白（note，默认）
+   ------------------------------------------------------------
+   纯白底 + 等宽字，干净像打开一份 README；与 notedark 同一套伪装，
+   只是明暗不同。HTML 故事默认文本化（不走 iframe 排版）。
+   ============================================================ */
+html[data-theme="note"] {
+    --primary-rgb: 9, 105, 218;
+    --primary: #0969da;
+    --primary-light: #218bff;
+    --primary-dark: #0550ae;
+    --secondary: #6f42c1;
+    --accent: #bfdbfe;
+    --bg: #ffffff;
+    --card-bg: #ffffff;
+    --text: #1f2328;
+    --text-light: #57606a;
+    --text-lighter: #8c959f;
+    --border: #d8dee4;
+    --shadow: 0 1px 2px rgba(31, 35, 40, 0.06);
+    --shadow-hover: 0 2px 8px rgba(31, 35, 40, 0.10);
+    --radius: 6px;
+    --radius-sm: 4px;
+    --gradient: #0969da;
+    --gradient-soft: linear-gradient(135deg, #f6f8fa 0%, #ffffff 100%);
+
+    --surface: #ffffff;
+    --surface-2: #f6f8fa;
+    --surface-3: #eef1f4;
+    --surface-4: #f6f8fa;
+    --surface-4-hover: #eaeef2;
+    --surface-5: #f6f8fa;
+    --surface-6: #ffffff;
+
+    --navbar-bg: rgba(255, 255, 255, 0.92);
+    --pinned-bg: linear-gradient(180deg, #f6f8fa 0%, var(--card-bg) 60%);
+    --pinned-border: #d0d7de;
+    --muted-pink: #6e7781;
+
+    --danger: #cf222e;
+    --danger-dark: #a40e26;
+    --danger-text: #cf222e;
+    --danger-border: #f5c2c7;
+    --danger-soft: #fff5f5;
+    --warn-text: #9a6700;
+    --ok-text: #1a7f37;
+    --ok-soft: #dafbe1;
+    --info-text: #0969da;
+    --info-soft: #ddf4ff;
+
+    --on-primary: #ffffff;
+
+    --font-body: 'Cascadia Code', 'Consolas', 'SF Mono', 'Menlo', 'Microsoft YaHei', monospace;
+}
+
+html[data-theme="note"] body { background-color: #ffffff; background-image: none; }
+html[data-theme="note"] .navbar { border-bottom: 1px solid var(--border); }
+html[data-theme="note"] .nav-links a.active {
+    background: transparent;
+    color: var(--primary);
+    box-shadow: none;
+    border-radius: 0;
+    border-bottom: 2px solid var(--primary);
+}
+html[data-theme="note"] .logo-icon {
+    background: #f6f8fa;
+    border: 1px solid var(--border);
+    box-shadow: none;
+    font-size: 0;
+}
+html[data-theme="note"] .logo-icon::after {
+    content: '{ }';
+    font-family: 'Consolas', 'Cascadia Code', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0969da;
+    line-height: 1;
+}
+html[data-theme="note"] .logo-text {
+    background: none;
+    -webkit-text-fill-color: var(--text);
+    color: var(--text);
+    font-weight: 600;
+    font-size: 18px;
+    letter-spacing: -0.5px;
+}
+html[data-theme="note"] .story-card { border-left: 2px solid #d8dee4; }
+html[data-theme="note"] .story-card:hover { border-left-color: var(--primary); }
+html[data-theme="note"] :is(.story-card, .feature-card, .sidebar-card, .composer, .modal,
+    .confirm-box, .content-card, .fb-item, .del-item, .ov-panel, .batch-bar, .del-head,
+    .view-modal, .edit-modal, .success-card, .ai-guide-modal) { box-shadow: none; }
+html[data-theme="note"] :is(.story-card, .composer, .content-card)::before { display: none; }
+html[data-theme="note"] .story-tag {
+    background: #f6f8fa;
+    color: #1f2328;
+    border: 1px solid #d0d7de;
+    font-weight: 500;
+}
+html[data-theme="note"] :is(.feature-icon.pink, .feature-icon.orange, .feature-icon.purple) {
+    background: #f6f8fa;
+}
+html[data-theme="note"] .real-badge {
+    background: #f6f8fa;
+    color: #1f2328;
+    border: 1px solid #d0d7de;
+    box-shadow: none;
+}
+html[data-theme="note"] :is(.hot-rank.r1, .hot-rank.r2, .hot-rank.r3) {
+    background: #eaeef2;
+    color: #1f2328;
+}
+html[data-theme="note"] :is(.composer-avatar, .comment-avatar, .reply-avatar, .cm-line-ava, .fb-ava) {
+    background: #f6f8fa;
+    border-color: #d0d7de;
+}
+html[data-theme="note"] .footer { background: var(--card-bg); }
 
 /* ============================================================
    4. 主题 ③：文档（Word 风）
@@ -248,14 +366,17 @@ html[data-theme="word"] {
    ============================================================ */
 html[data-theme="excel"] .bg-decor,
 html[data-theme="excel"] .hearts-container,
-:is(html[data-theme="code"], html[data-theme="note"]) .bg-decor,
-:is(html[data-theme="code"], html[data-theme="note"]) .hearts-container,
+html[data-theme="note"] .bg-decor,
+html[data-theme="note"] .hearts-container,
+:is(html[data-theme="code"], html[data-theme="notedark"]) .bg-decor,
+:is(html[data-theme="code"], html[data-theme="notedark"]) .hearts-container,
 html[data-theme="word"] .bg-decor,
 html[data-theme="word"] .hearts-container {
     display: none;
 }
 
 html[data-theme="excel"] :is(.story-card, .feature-card, .btn, .success-card):hover,
+html[data-theme="note"] :is(.story-card, .feature-card, .btn, .success-card):hover,
 html[data-theme="word"] :is(.story-card, .feature-card, .btn, .success-card):hover {
     transform: none;
 }
@@ -282,13 +403,32 @@ html[data-theme="excel"] :is(.btn, .filter-tab, .option-btn, .preview-btn, .subm
     border-radius: 3px;
 }
 
-:is(html[data-theme="code"], html[data-theme="note"]) :is(.content-card, .composer, .story-card, .feature-card, .sidebar-card,
+:is(html[data-theme="code"], html[data-theme="notedark"]) :is(.content-card, .composer, .story-card, .feature-card, .sidebar-card,
     .hot-item, .fb-item, .del-item, .ov-panel, .batch-bar, .del-head, .view-modal, .edit-modal,
     .modal, .confirm-box, .success-card, .ai-guide-modal, .ai-guide-template, .ai-guide-step,
     .ai-guide-link, .export-choice, .theme-menu, .toast, .story-iframe, .view-frame) {
     border-radius: 6px;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) :is(.btn, .filter-tab, .option-btn, .preview-btn, .submit-btn, .upload-btn,
+:is(html[data-theme="code"], html[data-theme="notedark"]) :is(.btn, .filter-tab, .option-btn, .preview-btn, .submit-btn, .upload-btn,
+    .mini-btn, .admin-tab, .tag-chip, .cloud-tag, .footer-link, .hero-badge, .section-tag, .page-tag,
+    .back-btn, .modal-action-btn, .meta-read-btn, .comment-submit, .reply-send, .reply-btn,
+    .replies-toggle, .back-top, .theme-btn, .theme-menu button, .edit-input, .edit-textarea,
+    .admin-toolbar input, .admin-toolbar select, .login-box input, .login-btn, .fb-form input,
+    .fb-form textarea, .fb-submit, .composer input, .composer textarea, .fb-del, .fb-edit, .fb-cm,
+    .fb-pin, .fb-tag, .fb-contact, .fb-pinned-badge, .fb-src-badge, .del-kind, .story-tag,
+    .editor-tab, .editor-tabs, .ai-guide-ok, .ai-guide-copy, .nav-links a, .confirm-actions button,
+    .pager button, .edit-tag, .cm-line-del, .ov-item.ov-del) {
+    border-radius: 4px;
+}
+
+/* 笔记·纯白与深色笔记同一套圆角 */
+html[data-theme="note"] :is(.content-card, .composer, .story-card, .feature-card, .sidebar-card,
+    .hot-item, .fb-item, .del-item, .ov-panel, .batch-bar, .del-head, .view-modal, .edit-modal,
+    .modal, .confirm-box, .success-card, .ai-guide-modal, .ai-guide-template, .ai-guide-step,
+    .ai-guide-link, .export-choice, .theme-menu, .toast, .story-iframe, .view-frame) {
+    border-radius: 6px;
+}
+html[data-theme="note"] :is(.btn, .filter-tab, .option-btn, .preview-btn, .submit-btn, .upload-btn,
     .mini-btn, .admin-tab, .tag-chip, .cloud-tag, .footer-link, .hero-badge, .section-tag, .page-tag,
     .back-btn, .modal-action-btn, .meta-read-btn, .comment-submit, .reply-send, .reply-btn,
     .replies-toggle, .back-top, .theme-btn, .theme-menu button, .edit-input, .edit-textarea,
@@ -319,7 +459,11 @@ html[data-theme="word"] :is(.btn, .filter-tab, .option-btn, .preview-btn, .submi
 }
 
 /* 带 !important 的老规则要同等强度才压得住 */
-:is(html[data-theme="code"], html[data-theme="note"]) .nav-cta {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .nav-cta {
+    border-radius: 4px !important;
+    color: var(--on-primary) !important;
+}
+html[data-theme="note"] .nav-cta {
     border-radius: 4px !important;
     color: var(--on-primary) !important;
 }
@@ -436,23 +580,23 @@ html[data-theme="excel"] :is(.composer-avatar, .comment-avatar, .reply-avatar, .
 /* ============================================================
    8. 摸鱼·代码 专属
    ============================================================ */
-:is(html[data-theme="code"], html[data-theme="note"]) .navbar {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .navbar {
     border-bottom: 1px solid var(--border);
 }
 /* 导航高亮做成编辑器 tab 样式 */
-:is(html[data-theme="code"], html[data-theme="note"]) .nav-links a.active {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .nav-links a.active {
     background: transparent;
     color: var(--primary);
     box-shadow: none;
     border-radius: 0;
     border-bottom: 2px solid var(--primary);
 }
-:is(html[data-theme="code"], html[data-theme="note"]) .logo-icon {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .logo-icon {
     background: #313244;
     box-shadow: none;
     font-size: 0;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) .logo-icon::after {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .logo-icon::after {
     content: '{ }';
     font-family: 'Consolas', 'Cascadia Code', monospace;
     font-size: 15px;
@@ -460,7 +604,7 @@ html[data-theme="excel"] :is(.composer-avatar, .comment-avatar, .reply-avatar, .
     color: #89b4fa;
     line-height: 1;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) .logo-text {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .logo-text {
     background: none;
     -webkit-text-fill-color: var(--text);
     color: var(--text);
@@ -468,57 +612,57 @@ html[data-theme="excel"] :is(.composer-avatar, .comment-avatar, .reply-avatar, .
     font-size: 18px;
     letter-spacing: -0.5px;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) .story-card {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .story-card {
     border-left: 2px solid #45475a;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) .story-card:hover {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .story-card:hover {
     border-left-color: var(--primary);
     transform: none;
 }
 /* 浅色填充上的字改暗 */
-:is(html[data-theme="code"], html[data-theme="note"]) :is(.btn-primary, .submit-btn, .comment-submit, .reply-send, .filter-tab.active,
+:is(html[data-theme="code"], html[data-theme="notedark"]) :is(.btn-primary, .submit-btn, .comment-submit, .reply-send, .filter-tab.active,
     .pinned-ribbon, .back-top, .new-stories-tip, .modal-action-btn.liked, .fb-submit, .login-btn,
     .admin-tab.active, .tag-chip.active, .mini-btn.primary, .edit-tag.on, .fb-pin.on,
     .fb-cm.on, .ai-guide-ok, .ai-guide-link .num, .ai-guide-step .num, .fb-success a) {
     color: var(--on-primary);
 }
-:is(html[data-theme="code"], html[data-theme="note"]) .ai-guide-copy:hover {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .ai-guide-copy:hover {
     color: var(--on-primary);
 }
-:is(html[data-theme="code"], html[data-theme="note"]) :is(.feature-icon.pink, .feature-icon.orange, .feature-icon.purple) {
+:is(html[data-theme="code"], html[data-theme="notedark"]) :is(.feature-icon.pink, .feature-icon.orange, .feature-icon.purple) {
     background: #313244;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) .story-tag {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .story-tag {
     background: #313244;
     color: #cdd6f4;
     border: 1px solid #45475a;
     font-weight: 500;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) .story-avatar {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .story-avatar {
     color: #11111b;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) .real-badge {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .real-badge {
     background: #f9e2af;
     color: #11111b;
     box-shadow: none;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) :is(.hot-rank.r1, .hot-rank.r2, .hot-rank.r3) {
+:is(html[data-theme="code"], html[data-theme="notedark"]) :is(.hot-rank.r1, .hot-rank.r2, .hot-rank.r3) {
     background: #45475a;
     color: #cdd6f4;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) :is(.modal-overlay, .confirm-overlay, .view-overlay, .edit-overlay,
+:is(html[data-theme="code"], html[data-theme="notedark"]) :is(.modal-overlay, .confirm-overlay, .view-overlay, .edit-overlay,
     .ai-guide-overlay) {
     background: rgba(9, 9, 14, 0.72);
 }
-:is(html[data-theme="code"], html[data-theme="note"]) :is(.composer-avatar, .comment-avatar, .reply-avatar, .cm-line-ava, .fb-ava) {
+:is(html[data-theme="code"], html[data-theme="notedark"]) :is(.composer-avatar, .comment-avatar, .reply-avatar, .cm-line-ava, .fb-ava) {
     background: #313244;
     border-color: #45475a;
 }
-:is(html[data-theme="code"], html[data-theme="note"]) .footer {
+:is(html[data-theme="code"], html[data-theme="notedark"]) .footer {
     background: var(--card-bg);
 }
 /* 代码主题下输入框用 bg 色更像编辑器 */
-:is(html[data-theme="code"], html[data-theme="note"]) :is(.composer input, .composer textarea, .edit-input, .edit-textarea,
+:is(html[data-theme="code"], html[data-theme="notedark"]) :is(.composer input, .composer textarea, .edit-input, .edit-textarea,
     .login-box input, .fb-form input, .fb-form textarea, .admin-toolbar input,
     .admin-toolbar select) {
     background: var(--surface-2);

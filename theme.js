@@ -9,10 +9,11 @@
    1) 首屏绘制前把 localStorage 里的主题挂到 <html data-theme>（避免刷新闪一下粉色）
    2) 页面加载后往 .nav-inner 末尾注入右上角的主题菜单（各页无需写任何 HTML）
    3) 摸鱼主题下同步伪装标签页标题与 favicon，恢复默认粉时还原
-   4) Alt+1~5 快速切换（Alt+2 = 老板键，一秒变表格）
+   4) Alt+1~6 快速切换（Alt+2 = 老板键，一秒变表格）
 
-   默认主题：note（摸鱼 · 笔记）；选择存在 localStorage['yst-theme-v2']
-   主题名：pink（粉色）/ excel（表格）/ code（代码）/ word（文档）/ note（笔记）
+   默认主题：note（纯白笔记，Alt+5）；notedark 是同一套笔记的深色版（Alt+6）
+   选择存在 localStorage['yst-theme-v2']
+   主题名：pink（粉色）/ excel（表格）/ code（代码）/ word（文档）/ note（笔记·纯白）/ notedark（笔记·深色）
    ============================================================ */
 (function () {
     'use strict';
@@ -22,20 +23,22 @@
     var DEFAULT_THEME = 'note';            // 默认主题：摸鱼 · 笔记
 
     var THEMES = {
-        pink:  { label: '粉色', dot: '#e8556d', title: null },
-        excel: { label: '表格', dot: '#217346', title: '销售数据汇总-2026.xlsx - Excel' },
-        code:  { label: '代码', dot: '#89b4fa', title: 'main.js - Visual Studio Code' },
-        word:  { label: '文档', dot: '#2b579a', title: '季度工作总结.docx - Word' },
-        note:  { label: '笔记', dot: '#89b4fa', title: 'README.md - Visual Studio Code' }
+        pink:     { label: '粉色', dot: '#e8556d', title: null },
+        excel:    { label: '表格', dot: '#217346', title: '销售数据汇总-2026.xlsx - Excel' },
+        code:     { label: '代码', dot: '#89b4fa', title: 'main.js - Visual Studio Code' },
+        word:     { label: '文档', dot: '#2b579a', title: '季度工作总结.docx - Word' },
+        note:     { label: '笔记', dot: '#0969da', title: 'README.md - Visual Studio Code' },
+        notedark: { label: '笔记·暗', dot: '#89b4fa', title: 'README.md - Visual Studio Code' }
     };
 
-    var ORDER = ['note', 'pink', 'excel', 'code', 'word'];
+    var ORDER = ['note', 'notedark', 'pink', 'excel', 'code', 'word'];
 
     var FAVICON = {
         excel: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%23217346'/><text x='50' y='72' font-size='64' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>X</text></svg>",
         code:  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%231e1e2e'/><text x='50' y='67' font-size='38' font-family='Consolas,monospace' font-weight='bold' text-anchor='middle' fill='%2389b4fa'>&lt;/&gt;</text></svg>",
         word:  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%232b579a'/><text x='50' y='72' font-size='62' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>W</text></svg>",
-        note:  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%231e1e2e'/><text x='50' y='66' font-size='34' font-family='Consolas,monospace' font-weight='bold' text-anchor='middle' fill='%2389b4fa'>md</text></svg>"
+        note:  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='2' y='2' width='96' height='96' rx='14' fill='%23ffffff' stroke='%23d0d7de' stroke-width='4'/><text x='50' y='66' font-size='34' font-family='Consolas,monospace' font-weight='bold' text-anchor='middle' fill='%230969da'>md</text></svg>",
+        notedark: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%231e1e2e'/><text x='50' y='66' font-size='34' font-family='Consolas,monospace' font-weight='bold' text-anchor='middle' fill='%2389b4fa'>md</text></svg>"
     };
 
     var SWATCH = {
@@ -43,7 +46,8 @@
         excel: '#217346',
         code: '#1e1e2e',
         word: '#2b579a',
-        note: '#1e1e2e'
+        note: '#ffffff',
+        notedark: '#1e1e2e'
     };
 
     var LABEL = {
@@ -51,7 +55,8 @@
         excel: '摸鱼 · 表格',
         code: '摸鱼 · 代码',
         word: '摸鱼 · 文档',
-        note: '默认 · 笔记'
+        note: '默认 · 笔记（纯白）',
+        notedark: '摸鱼 · 笔记（深色）'
     };
 
     var iconLink = null;
@@ -125,7 +130,7 @@
         wrap.id = 'theme-switch';
 
         var html = '<button class="theme-btn" id="theme-btn" type="button"' +
-            ' aria-haspopup="menu" aria-expanded="false" title="切换界面主题（Alt + 1~5）">' +
+            ' aria-haspopup="menu" aria-expanded="false" title="切换界面主题（Alt + 1~6）">' +
             '<span class="tb-dot"></span><span class="tb-label">主题</span></button>' +
             '<div class="theme-menu" id="theme-menu" role="menu">';
 
@@ -135,7 +140,7 @@
                 '<span class="tm-swatch" style="background:' + SWATCH[k] + ';"></span>' +
                 LABEL[k] + '</button>';
         }
-        html += '<div class="tm-hint">Alt + 1~5 快速切换<br>选中记忆在本机浏览器</div></div>';
+        html += '<div class="tm-hint">Alt + 1~6 快速切换<br>选中记忆在本机浏览器</div></div>';
         wrap.innerHTML = html;
 
         var host = document.querySelector('.nav-inner');
@@ -188,9 +193,9 @@
         document.addEventListener('click', closeMenu);
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') closeMenu();
-            /* Alt + 1~4 直接切：老板过来了按 Alt+2，一秒变表格 */
+            /* Alt + 1~6 直接切：老板过来了按 Alt+2，一秒变表格 */
             if (e.altKey && !e.ctrlKey && !e.metaKey) {
-                var byKey = { '1': 'pink', '2': 'excel', '3': 'code', '4': 'word', '5': 'note' };
+                var byKey = { '1': 'pink', '2': 'excel', '3': 'code', '4': 'word', '5': 'note', '6': 'notedark' };
                 var target = byKey[e.key];
                 if (target) {
                     e.preventDefault();

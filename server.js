@@ -1035,7 +1035,8 @@ const STORY_THEME_PALETTE = {
   excel: { bg: '#ffffff', text: '#1f2328', thumb: '#d6d9dd', dark: false, dim: 1 },
   word:  { bg: '#ffffff', text: '#323130', thumb: '#e1dfdd', dark: false, dim: 1 },
   code:  { bg: '#1e1e2e', text: '#cdd6f4', thumb: '#45475a', dark: true,  dim: 0.62 },
-  note:  { bg: '#1e1e2e', text: '#cdd6f4', thumb: '#45475a', dark: true,  dim: 0.62 },
+  note:     { bg: '#ffffff', text: '#1f2328', thumb: '#d0d7de', dark: false, dim: 1 },
+  notedark: { bg: '#1e1e2e', text: '#cdd6f4', thumb: '#45475a', dark: true,  dim: 0.62 },
 };
 
 /**

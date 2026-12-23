@@ -1872,7 +1872,7 @@
             line-height: 1.2;
         }
 
-        :is(html[data-theme="code"], html[data-theme="note"]) .meta-theme-btn {
+        :is(html[data-theme="code"], html[data-theme="notedark"]) .meta-theme-btn {
             display: inline-flex;
         }
 
@@ -2036,8 +2036,8 @@
             word-break: break-word;
             overflow-x: auto;
         }
-        /* 摸鱼·笔记主题：文本化页面像编辑器里打开的纯文本文件 */
-        html[data-theme="note"] .plain-reader {
+        /* 笔记主题（纯白 / 深色）：文本化页面像编辑器里打开的纯文本文件 */
+        :is(html[data-theme="note"], html[data-theme="notedark"]) .plain-reader {
             background: var(--surface-5);
             border-radius: 6px;
             border-left: 3px solid var(--primary);
@@ -3844,6 +3844,9 @@ const state = { filter: 'new', page: 1, perPage: 6, loading: false, hasMore: fal
         try { return localStorage.getItem(STORY_FOLLOW_KEY) !== '0'; } catch (e) { return true; }
     }
 
+    /** 笔记主题的两个变体（纯白 / 深色）都默认文本化 */
+    function isNoteTheme(t) { return t === 'note' || t === 'notedark'; }
+
     function currentSiteTheme() {
         try {
             if (window.SiteTheme && typeof window.SiteTheme.current === 'function') {
@@ -3891,7 +3894,7 @@ const state = { filter: 'new', page: 1, perPage: 6, loading: false, hasMore: fal
         const bodyEl = modalBody.querySelector('.modal-content');
         const themeBtn = modalBody.querySelector('#story-theme-btn');
         if (!btn || !bodyEl) return;
-        let plainOn = currentSiteTheme() === 'note';   // 摸鱼·笔记主题默认文本化
+        let plainOn = isNoteTheme(currentSiteTheme());   // 笔记主题（纯白/深色）默认文本化
         let plainText = '';
         let loading = false;
         const syncBtn = () => {
@@ -3932,7 +3935,7 @@ const state = { filter: 'new', page: 1, perPage: 6, loading: false, hasMore: fal
                 });
         };
         btn.addEventListener('click', () => { plainOn = !plainOn; render(); });
-        storyPlainSync = () => { plainOn = currentSiteTheme() === 'note'; render(); };
+        storyPlainSync = () => { plainOn = isNoteTheme(currentSiteTheme()); render(); };
         render();
     }
 
@@ -3964,7 +3967,7 @@ const state = { filter: 'new', page: 1, perPage: 6, loading: false, hasMore: fal
         // HTML 沙箱故事：关闭弹窗背景模糊，减轻用户滤镜叠加导致的卡顿
         overlay.classList.toggle('no-blur', isHtmlMode);
         // 摸鱼·笔记主题默认直接显示文本化视图，避免先加载一遍 iframe 再被替换
-        const plainByDefault = isHtmlMode && currentSiteTheme() === 'note';
+        const plainByDefault = isHtmlMode && isNoteTheme(currentSiteTheme());
         const contentHtml = isHtmlMode
             ? (plainByDefault
                 ? '<div class="plain-loading">正在文本化…</div>'
