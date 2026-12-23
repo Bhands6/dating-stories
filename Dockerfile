@@ -15,7 +15,7 @@ ENV NODE_ENV=production PORT=80
 # 静态页面与公共资源（server.js 的 serveStatic 托管）。
 # admin.html 自 v1.12 起是自包含设计，但仍随页面一起 COPY。
 COPY index.html publish.html admin.html feedback.html terms.html privacy.html disclaimer.html ./
-COPY theme.css theme.js logo.png ./
+COPY theme.css theme.js md.js logo.png ./
 # 根 .htaccess 仅宝塔等 Apache 部署方式使用，Node 容器不读它，放进来无妨
 COPY .htaccess ./
 

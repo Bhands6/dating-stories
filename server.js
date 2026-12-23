@@ -14,6 +14,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const SiteMarkdown = require('./md.js');
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -615,6 +616,26 @@ function storyTextHtml(escaped, images) {
   });
 }
 
+/** Markdown 故事 → HTML（输出 raw 页 / 其它服务端渲染用），【图N】在渲染后替换成插图 */
+function markdownStoryHtml(content, images) {
+  const imgs = Array.isArray(images) ? images : [];
+  let src = String(content == null ? '' : content).replace(/【图(\d+)】/g, (m, n) => {
+    const f = imgs[Number(n) - 1];
+    return (f && STORY_IMG_NAME_RE.test(String(f))) ? '\n\n@@STORYFIG' + n + '@@\n\n' : m;
+  });
+  let html = SiteMarkdown.render(src);
+  const fig = n => {
+    const f = imgs[Number(n) - 1];
+    if (!f || !STORY_IMG_NAME_RE.test(String(f))) return '';
+    return '<figure style="margin:26px 0;text-align:center;">'
+      + '<img src="api.php?route=story_img&amp;f=' + f + '" alt="" loading="lazy"'
+      + ' style="max-width:100%;height:auto;border-radius:12px;display:block;margin:0 auto;"></figure>';
+  };
+  html = html.replace(/<p>\s*@@STORYFIG(\d+)@@\s*<\/p>/g, (m, n) => fig(n));
+  html = html.replace(/@@STORYFIG(\d+)@@/g, (m, n) => fig(n));
+  return html;
+}
+
 /**
  * 把 <link rel="stylesheet"> 转成 <style>@import url("...")</style>。
  *
@@ -989,6 +1010,7 @@ const STORY_THEME_PALETTE = {
   excel: { bg: '#ffffff', text: '#1f2328', thumb: '#d6d9dd', dark: false, dim: 1 },
   word:  { bg: '#ffffff', text: '#323130', thumb: '#e1dfdd', dark: false, dim: 1 },
   code:  { bg: '#1e1e2e', text: '#cdd6f4', thumb: '#45475a', dark: true,  dim: 0.62 },
+  note:  { bg: '#1e1e2e', text: '#cdd6f4', thumb: '#45475a', dark: true,  dim: 0.62 },
 };
 
 /**
@@ -1077,20 +1099,100 @@ function serveRawStory(res, story, rawSource, theme) {
   res.end(html);
 }
 
-/** 摘要：取前 90 字（先剥掉 style/script 块，防止 CSS 文本泄漏到摘要） */
+/** 统一内容模式：html（富文本排版）/ markdown（Markdown 源码）/ text（纯文本） */
+function normMode(m) {
+  return m === 'html' ? 'html' : (m === 'markdown' ? 'markdown' : 'text');
+}
+
+/** 各模式正文最大字符数（html 含样式标签所以放宽；markdown 略高于纯文本） */
+function modeMaxLen(mode) {
+  return mode === 'html' ? 50000 : (mode === 'markdown' ? 30000 : 20000);
+}
+
+/** 解码常见 HTML 实体（含十进制 / 十六进制数字实体） */
+function decodeHtmlEntities(s) {
+  const named = {
+    nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
+    hellip: '…', mdash: '—', ndash: '–', ldquo: '“', rdquo: '”',
+    lsquo: '‘', rsquo: '’', middot: '·', times: '×', copy: '©',
+    reg: '®', trade: '™', laquo: '«', raquo: '»', bull: '•',
+    emsp: ' ', ensp: ' ', thinsp: ' ', zwj: '', zwnj: '', shy: '',
+  };
+  return String(s == null ? '' : s).replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]+);/gi, (m, e) => {
+    if (e[0] === '#') {
+      const code = (e[1] === 'x' || e[1] === 'X') ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      if (Number.isFinite(code) && code > 0 && code <= 0x10FFFF) {
+        try { return String.fromCodePoint(code); } catch (err) { return ' '; }
+      }
+      return ' ';
+    }
+    const k = e.toLowerCase();
+    return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
+  });
+}
+
+/**
+ * HTML 故事源码 → 可读纯文本（「文本化阅读」、管理页转纯文本、摘要共用）。
+ * 零依赖：去 head/style/script/svg，块级标签断行，li 加 "- "，实体解码，压空白。
+ */
+function htmlToText(html) {
+  let s = String(html == null ? '' : html);
+  s = s.replace(/<!--[\s\S]*?-->/g, ' ');
+  // 整段不可见内容直接丢掉（head 里的 title/meta 也不要混进正文）
+  s = s.replace(/<(script|style|noscript|svg|canvas|template|head)\b[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, '\n');
+  s = s.replace(/<br\s*\/?>/gi, '\n');
+  s = s.replace(/<hr\b[^>]*>/gi, '\n---\n');
+  s = s.replace(/<li\b[^>]*>/gi, '\n- ');
+  s = s.replace(/<\/(td|th)\s*>/gi, '  ');
+  // 闭合块级标签断行
+  s = s.replace(/<\/(p|div|section|article|main|header|footer|aside|nav|h[1-6]|ul|ol|li|blockquote|pre|table|tr|figure|figcaption|dt|dd)\s*>/gi, '\n');
+  // 开始块级标签也断行（防止缺少闭合标签时整篇粘成一行）
+  s = s.replace(/<(p|div|section|article|main|header|footer|aside|nav|h[1-6]|ul|ol|blockquote|pre|table|tr|figure|figcaption|dt|dd)\b[^>]*>/gi, '\n');
+  s = s.replace(/<[^>]+>/g, '');
+  s = decodeHtmlEntities(s);
+  s = s.replace(/\r\n?/g, '\n').replace(/[\u00a0\u200b\u200c\u200d\ufeff]/g, ' ');
+  const lines = s.split('\n').map(l => l.replace(/[ \t\u3000]+/g, ' ').trim());
+  const out = [];
+  for (const l of lines) {
+    if (!l) {
+      if (out.length && out[out.length - 1] !== '') out.push('');
+    } else out.push(l);
+  }
+  while (out.length && out[out.length - 1] === '') out.pop();
+  return out.join('\n').trim();
+}
+
+/** Markdown / 纯文本 / HTML → 文本化阅读用纯文本 */
+function storyPlainText(story) {
+  const mode = normMode(story && story.mode);
+  const content = String((story && story.content) || '');
+  if (mode === 'html') {
+    const src = uploadSourceRead(story.id);
+    return htmlToText(src != null ? src : content);
+  }
+  if (mode === 'markdown') return SiteMarkdown.toText(content);
+  return content;
+}
+
+/** 摘要：取前 90 字（HTML / Markdown 先转纯文本，防止样式、标记符号泄漏到摘要） */
 function makeExcerpt(content, mode) {
-  let text = mode === 'html'
-    ? content.replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ')
-    : content;
+  const m = normMode(mode);
+  let text;
+  if (m === 'html') {
+    text = htmlToText(content);
+  } else if (m === 'markdown') {
+    text = SiteMarkdown.toText(content);
+  } else {
+    text = String(content == null ? '' : content)
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'");
+  }
   // 去掉插图占位符，否则卡片摘要里会出现「【图1】【图2】」
   text = text.replace(/【图\d+】/g, ' ');
-  text = text
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
   text = text.replace(/\s+/g, ' ').trim();
   const chars = Array.from(text);
   return chars.length > 90 ? chars.slice(0, 90).join('') + '…' : text;
@@ -1488,7 +1590,7 @@ function handleApi(req, res, url, body) {
         let content = String(body.content || '').trim();
         // 统一换行：前端已规范化，这里兜底（直接调接口时可能是 CRLF）
         const source = String(body.source || '').replace(/\r\n?/g, '\n');
-        const mode = body.mode === 'html' ? 'html' : 'text';
+        const mode = normMode(body.mode);
         let nickname = String(body.nickname || '').trim();
         const tagsIn = Array.isArray(body.tags) ? body.tags : [];
 
@@ -1508,7 +1610,7 @@ function handleApi(req, res, url, body) {
         }
 
         if (!content) return fail(res, '故事内容不能为空');
-        const maxLen = mode === 'html' ? 50000 : 20000;
+        const maxLen = modeMaxLen(mode);
         if (!keepSource && Array.from(content).length > maxLen) {
           return fail(res, `内容太长啦，最多 ${maxLen} 个字符`);
         }
@@ -1609,13 +1711,16 @@ function handleApi(req, res, url, body) {
       const s = db.stories.find(x => x.id === id);
       if (!s) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('404 Not Found'); return; }
       if (s.mode === 'html') { serveRawStory(res, s, uploadSourceRead(s.id), rawTheme); return; }
-      // 纯文本故事：简单排版输出
-      const escText = storyTextHtml(
-        String(s.content || '')
-          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-          .replace(/\n/g, '<br>'),
-        s.images
-      );
+      // Markdown 故事：渲染成排版 HTML；纯文本故事：转义 + 换行
+      const mode = normMode(s.mode);
+      const bodyHtml = mode === 'markdown'
+        ? markdownStoryHtml(s.content, s.images)
+        : storyTextHtml(
+            String(s.content || '')
+              .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+              .replace(/\n/g, '<br>'),
+            s.images
+          );
       const escTitle = String(s.title || '故事').replace(/[<>&"]/g, '');
       // 默认是米色纸张；跟随深色主题时换成深纸 + 浅字
       const palette = STORY_THEME_PALETTE[rawTheme];
@@ -1624,8 +1729,8 @@ function handleApi(req, res, url, body) {
       const html = '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n' +
         '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
         '<title>' + escTitle + '</title>\n' +
-        '<style>html{background:' + paperBg + ';}body{font-family:"Noto Serif SC","STSong",serif;background:' + paperBg + ';color:' + paperFg + ';line-height:2;max-width:720px;margin:0 auto;padding:48px 24px;font-size:16px;}h1{font-size:1.6rem;margin:0 0 1.5rem;}</style>\n' +
-        '</head>\n<body>\n<h1>' + escTitle + '</h1>\n' + escText + '\n</body>\n</html>';
+        '<style>html{background:' + paperBg + ';}body{font-family:"Noto Serif SC","STSong",serif;background:' + paperBg + ';color:' + paperFg + ';line-height:2;max-width:720px;margin:0 auto;padding:48px 24px;font-size:16px;}h1{font-size:1.6rem;margin:0 0 1.5rem;}h2,h3,h4{line-height:1.5;margin:1.4em 0 .6em;}blockquote{border-left:3px solid rgba(128,128,128,.35);margin:16px 0;padding:4px 16px;opacity:.88;}pre{background:rgba(128,128,128,.12);padding:12px 16px;border-radius:8px;overflow:auto;line-height:1.6;font-size:14px;}code{font-family:Consolas,monospace;font-size:.92em;}hr{border:none;border-top:1px solid rgba(128,128,128,.3);margin:24px 0;}a{color:inherit;}</style>\n' +
+        '</head>\n<body>\n<h1>' + escTitle + '</h1>\n' + bodyHtml + '\n</body>\n</html>';
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Security-Policy': 'sandbox',
@@ -1633,6 +1738,20 @@ function handleApi(req, res, url, body) {
       });
       res.end(html);
       return;
+    }
+
+    /* ---- 故事文本化（纯文本阅读 / 管理页转纯文本）：任何模式都返回可读文本 ---- */
+    case 'story_text': {
+      const db = dbLoad();
+      const s = db.stories.find(x => x.id === id);
+      if (!s) return fail(res, '故事不存在或已被删除', 404);
+      return json(res, {
+        ok: true,
+        id: s.id,
+        title: s.title || '',
+        mode: normMode(s.mode),
+        text: storyPlainText(s),
+      });
     }
 
     /* ---- 故事详情（浏览量按 visitorId 去重，IP 计数上限兜底） ---- */
@@ -1902,14 +2021,26 @@ function handleApi(req, res, url, body) {
         const target = db.stories.find(s => s.id === id);
         if (!target) return fail(res, '故事不存在或已被删除', 404);
 
-        const mode = target.mode === 'html' ? 'html' : 'text';
-        const max = mode === 'html' ? 50000 : 20000;
+        const curMode = normMode(target.mode);
+        // 允许 text ↔ markdown 互转，以及把 HTML 故事「文本化」为 text / markdown；
+        // 不允许把纯文本 / Markdown 直接改成 html（没有对应排版源码，硬改只会得到一堆裸文本）。
+        let mode = curMode;
+        if (body.mode !== undefined && body.mode !== null && body.mode !== '') {
+          const asked = normMode(body.mode);
+          if (curMode === 'html') {
+            if (asked === 'text' || asked === 'markdown') mode = asked;
+          } else if (asked === 'text' || asked === 'markdown') {
+            mode = asked;
+          }
+        }
+        const max = modeMaxLen(mode);
         if (Array.from(content).length > max) return fail(res, `内容太长啦，最多 ${max} 个字符`);
 
         const newBody = mode === 'html' ? sanitizeHtml(content) : content;
-        const contentChanged = newBody !== String(target.content || '');
+        const contentChanged = newBody !== String(target.content || '') || mode !== curMode;
         target.title = title;
         target.content = newBody;
+        target.mode = mode;
         if (Array.isArray(tagsIn)) {
           const mapped = tagsIn.map(t => LEGACY_TAG_MAP[t] || t);
           let tags = [...new Set(mapped.filter(t => VALID_TAGS.includes(t)))].slice(0, 1);
@@ -1919,7 +2050,7 @@ function handleApi(req, res, url, body) {
         for (const k in newCounts) target[k] = newCounts[k];
         dbSave(db);
         const hadSource = fs.existsSync(uploadPath(id));
-        // 正文被真正改写过 → 原始文件作废（否则读者看到的仍是旧原文，编辑像没生效）
+        // 正文被真正改写 / 模式变更（例如 HTML 转纯文本）→ 原始文件作废
         if (contentChanged) uploadSourceDelete(id);
         return json(res, {
           ok: true,

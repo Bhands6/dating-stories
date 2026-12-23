@@ -119,8 +119,9 @@ docker compose up -d --build
 ├── admin.html          # 站长管理台（自带浅色/夜间皮肤，不依赖 theme.css/theme.js）
 ├── feedback.html       # 反馈建议页
 ├── terms / privacy / disclaimer.html
-├── theme.css           # 🔑 全站主题层（默认粉 + 摸鱼表格/代码/文档四套）
-├── theme.js            # 🔑 主题切换（防闪、注入切换器、Alt+1~4、标签页伪装）
+├── theme.css           # 🔑 全站主题层（默认粉 + 摸鱼表格/代码/文档/笔记五套）
+├── theme.js            # 🔑 主题切换（防闪、注入切换器、Alt+1~5、标签页伪装）
+├── md.js               # Markdown 渲染器（浏览器 + Node 共用，零依赖，先转义再拼标签）
 ├── server.js           # 🔑 后端（Node 零依赖，生产/本地同一份；前端仍调 /api.php?route=）
 ├── package.json        # npm start 入口（零依赖，无 node_modules）
 ├── tools/
@@ -159,7 +160,8 @@ docker compose up -d --build
 | route | 说明 |
 |-------|------|
 | `stories` | 列表（筛选/分页）/ 发布（返回一次性删除凭证） |
-| `story` / `raw` | 详情（防刷计数）/ 原文沙箱渲染（**有原始文件存档时直接读原件**，未净化、不受 5 万字符限制）；`raw` 支持 `theme=` 注入主题桥接样式（深色主题下整页压暗，详情弹窗用；原文阅读不传） |
+| `story` / `raw` | 详情（防刷计数）/ 原文沙箱渲染（**有原始文件存档时直接读原件**，未净化、不受 5 万字符限制）；`raw` 支持 `theme=` 注入主题桥接样式（深色主题下整页压暗，详情弹窗用；原文阅读不传）；`mode=markdown` 的故事在 `raw` 中渲染为排版 HTML |
+| `story_text` | 故事文本化：任何模式（text / markdown / html）都返回提取好的纯文本（`{ok,id,title,mode,text}`），HTML 故事会去掉样式/脚本与标签 |
 | `font` | 字体代理：服务端抓取 Google Fonts 的 CSS/woff2 并落盘缓存，让国内浏览器也能加载网络字体（仅放行 `googleapis`/`gstatic`，不跟随重定向） |
 | `like` / `comments` | 点赞 / 评论与楼中楼回复（replyTo，发表成功随响应下发删除凭证 `delKey`） |
 | `delete_comment` | 评论者凭 `delKey` 删除自己的评论或回复（删一级连带其 `replies`；`delKey` 不出现在任何 GET 输出里） |

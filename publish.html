@@ -5,9 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="logo.png">
     <title>✏️ 发布故事 - 人生故事屋</title>
-    <!-- 全站主题层：变量 + 四套主题 + 切换器样式；脚本负责防闪、注入菜单、Alt+1~4 -->
+    <!-- 全站主题层：变量 + 五套主题 + 切换器样式；脚本负责防闪、注入菜单、Alt+1~5 -->
     <link rel="stylesheet" href="theme.css">
     <script src="theme.js"></script>
+    <script src="md.js"></script>
     <style>
         /* ===== CSS Variables ===== */
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -161,6 +162,24 @@
             font-size: 14px; background: #1e1e2e; color: #cdd6f4; border-color: #313244;
         }
         .composer textarea.html-mode:focus { border-color: var(--primary-light); }
+        .composer textarea.md-mode {
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', 'Microsoft YaHei', monospace;
+            font-size: 14px; line-height: 1.85;
+        }
+        /* Markdown 预览区排版 */
+        .md-preview { font-size: 15px; line-height: 1.9; color: var(--text); }
+        .md-preview h1 { font-size: 1.6em; margin: .2em 0 .6em; line-height: 1.4; }
+        .md-preview h2 { font-size: 1.35em; margin: 1.1em 0 .5em; line-height: 1.4; }
+        .md-preview h3 { font-size: 1.15em; margin: 1em 0 .4em; line-height: 1.4; }
+        .md-preview h4 { font-size: 1.05em; margin: .9em 0 .3em; }
+        .md-preview p { margin: .5em 0; }
+        .md-preview blockquote { border-left: 3px solid var(--primary-light); background: var(--gradient-soft); padding: 8px 14px; margin: 10px 0; border-radius: 0 8px 8px 0; }
+        .md-preview pre { background: #1e1e2e; color: #cdd6f4; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-family: Consolas, monospace; font-size: 13px; line-height: 1.6; }
+        .md-preview code { font-family: Consolas, monospace; font-size: .92em; background: var(--surface-3); padding: 1px 5px; border-radius: 4px; }
+        .md-preview pre code { background: none; padding: 0; }
+        .md-preview ul, .md-preview ol { margin: .5em 0; padding-left: 1.6em; }
+        .md-preview hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+        .md-preview a { color: var(--primary); }
 
         /* 纯文本模式的富文本编辑区：外观与 textarea 完全一致 */
         .story-rich {
@@ -693,8 +712,9 @@
                     </div>
                     <div class="editor-tools">
                         <div class="editor-tabs">
-                            <button class="editor-tab active" onclick="switchEditor('text')">📝 纯文本</button>
-                            <button class="editor-tab" onclick="switchEditor('html')">🌐 HTML</button>
+                            <button class="editor-tab active" data-mode="text" onclick="switchEditor('text')">📝 纯文本</button>
+                            <button class="editor-tab" data-mode="markdown" onclick="switchEditor('markdown')"># Markdown</button>
+                            <button class="editor-tab" data-mode="html" onclick="switchEditor('html')">🌐 HTML</button>
                         </div>
                         <button class="upload-btn show" id="img-btn" onclick="document.getElementById('img-file').click()" title="插入图片，也可以直接在编辑区 Ctrl+V 粘贴">📷 图片</button>
                         <input type="file" id="img-file" accept="image/png,image/jpeg,image/gif,image/webp" multiple style="display:none;">
@@ -858,17 +878,17 @@
         const uploadBtn = document.getElementById('upload-btn');
         // 切走之前先把富文本编辑区的内容落回 textarea，避免丢字
         if (isRichMode() && !isPreviewOpen()) syncTextareaFromRich();
-        tabs.forEach(tab => tab.classList.remove('active'));
+        tabs.forEach(tab => tab.classList.toggle('active', tab.getAttribute('data-mode') === mode));
         // 「上传 HTML 文件」按钮仅 HTML 模式显示
         if (uploadBtn) uploadBtn.classList.toggle('show', mode === 'html');
+        textarea.classList.toggle('html-mode', mode === 'html');
+        textarea.classList.toggle('md-mode', mode === 'markdown');
 
         if (mode === 'text') {
-            tabs[0].classList.add('active');
-            textarea.classList.remove('html-mode');
             textarea.placeholder = '在这里写下你想记下来的事...\n\n比如：\n那天发生了什么？\n当时你在想什么？\n有没有哪个瞬间让你记到现在？\n后来呢？';
+        } else if (mode === 'markdown') {
+            textarea.placeholder = '# 我的故事\n\n那是一个很普通的下午……\n\n## 难忘的瞬间\n\n- **她笑着**把最后一块蛋糕推给我\n- 窗外下着小雨\n\n> 有些事，记下来就不会丢。\n\n支持标题、**粗体**、*斜体*、`行内代码`、代码块、> 引用、列表、--- 分隔线和 [链接](https://example.com)';
         } else {
-            tabs[1].classList.add('active');
-            textarea.classList.add('html-mode');
             textarea.placeholder = '<!-- 在这里编写HTML内容，或点击上方「上传 HTML 文件」导入 -->\n\n<h2>我的故事</h2>\n<p>那是一个很普通的下午...</p>\n\n<div style="padding: 10px; background: var(--surface-3); border-radius: 8px;">\n    <strong>难忘的瞬间：</strong>她笑着把最后一块蛋糕推给我...\n</div>';
             // 切到 HTML 模式时弹出 AI 引导（导入文件场景跳过；用户勾选「不再提示」后不再弹）
             if (!skipGuide && localStorage.getItem('ai_guide_dismissed') !== '1') {
@@ -878,6 +898,15 @@
         if (mode === 'text') syncRichFromTextarea();   // 用 textarea 里的纯文本重建缩略图卡片
         applyEditorVisibility();
         renderImgTray();
+    }
+
+    /** 当前编辑器模式：text / markdown / html */
+    function currentEditorMode() {
+        const ta = $('#story-content');
+        if (!ta) return 'text';
+        if (ta.classList.contains('html-mode')) return 'html';
+        if (ta.classList.contains('md-mode')) return 'markdown';
+        return 'text';
     }
 
     /* ===== 插图：按钮选图 / 直接 Ctrl+V 粘贴 ===== */
@@ -989,7 +1018,7 @@
      */
     function isRichMode() {
         const ta = $('#story-content');
-        return !!ta && !ta.classList.contains('html-mode');
+        return !!ta && !ta.classList.contains('html-mode') && !ta.classList.contains('md-mode');
     }
     function isPreviewOpen() { return !!$('#html-preview'); }
 
@@ -1052,7 +1081,7 @@
         const ta = $('#story-content');
         const rich = $('#story-rich');
         if (!ta || !rich) return;
-        const richMode = !ta.classList.contains('html-mode');
+        const richMode = isRichMode();
         if (isPreviewOpen()) { ta.style.display = 'none'; rich.style.display = 'none'; return; }
         ta.style.display = richMode ? 'none' : '';
         // 必须写 'block'：CSS 里 .story-rich 默认 display:none，写空串会掉回隐藏
@@ -1248,6 +1277,24 @@
             return '<figure class="preview-figure"><img src="api.php?route=story_img&amp;f='
                 + esc(f) + '" alt="图' + n + '"></figure>';
         });
+    }
+
+    /** Markdown 预览：先渲染 Markdown（安全转义），再把【图N】换成插图 */
+    function renderMarkdownWithImages(text) {
+        const fig = n => {
+            const f = storyImages[Number(n) - 1];
+            if (!f) return '';
+            return '<figure class="preview-figure"><img src="api.php?route=story_img&amp;f='
+                + esc(f) + '" alt="图' + n + '"></figure>';
+        };
+        let src = String(text || '').replace(/【图(\d+)】/g, (m, n) =>
+            storyImages[Number(n) - 1] ? '\n\n@@PREVIEWFIG' + n + '@@\n\n' : m);
+        let html = window.SiteMarkdown
+            ? SiteMarkdown.render(src)
+            : nl2br(esc(src));
+        html = html.replace(/<p>\s*@@PREVIEWFIG(\d+)@@\s*<\/p>/g, (m, n) => fig(n))
+            .replace(/@@PREVIEWFIG(\d+)@@/g, (m, n) => fig(n));
+        return html.replace(/【图(\d+)】/g, (m, n) => storyImages[Number(n) - 1] ? fig(n) : m);
     }
 
     async function handleImageFiles(files) {
@@ -1593,6 +1640,7 @@
 
         if (isRichMode()) syncTextareaFromRich();   // 确保预览读到富文本编辑区的最新内容
         const isHtml = textarea.classList.contains('html-mode');
+        const isMd = textarea.classList.contains('md-mode');
         if (!textarea.value.trim()) { toast('先写点内容再预览吧～', 'error'); return; }
 
         const preview = document.createElement('div');
@@ -1605,6 +1653,10 @@
             frame.setAttribute('sandbox', 'allow-scripts');
             frame.srcdoc = buildPreviewDoc(textarea.value);
             preview.appendChild(frame);
+        } else if (isMd) {
+            preview.className = 'md-preview';
+            preview.style.cssText += 'padding:18px 20px;border:2px solid var(--border);border-radius:10px;background:var(--surface-2);overflow:auto;';
+            preview.innerHTML = renderMarkdownWithImages(textarea.value);
         } else {
             preview.style.cssText += 'padding:18px 20px;border:2px solid var(--border);border-radius:10px;background:var(--surface-2);overflow:auto;font-size:15px;line-height:1.8;';
             preview.innerHTML = renderTextWithImages(esc(textarea.value));
@@ -1627,7 +1679,8 @@
 
         const title = titleEl.value.trim();
         const content = contentEl.value.trim();
-        const mode = contentEl.classList.contains('html-mode') ? 'html' : 'text';
+        const mode = contentEl.classList.contains('html-mode') ? 'html'
+            : (contentEl.classList.contains('md-mode') ? 'markdown' : 'text');
         const tags = $$('.option-btn.active').map(b => b.dataset.tag);
 
         if (!title) { toast('先给故事起个标题吧～', 'error'); titleEl.focus(); return; }

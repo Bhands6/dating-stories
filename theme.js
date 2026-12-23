@@ -9,9 +9,9 @@
    1) 首屏绘制前把 localStorage 里的主题挂到 <html data-theme>（避免刷新闪一下粉色）
    2) 页面加载后往 .nav-inner 末尾注入右上角的主题菜单（各页无需写任何 HTML）
    3) 摸鱼主题下同步伪装标签页标题与 favicon，恢复默认粉时还原
-   4) Alt+1~4 快速切换（Alt+2 = 老板键，一秒变表格）
+   4) Alt+1~5 快速切换（Alt+2 = 老板键，一秒变表格）
 
-   主题名：pink（默认）/ excel（表格）/ code（代码）/ word（文档）
+   主题名：pink（默认）/ excel（表格）/ code（代码）/ word（文档）/ note（笔记）
    ============================================================ */
 (function () {
     'use strict';
@@ -22,29 +22,33 @@
         pink:  { label: '主题', dot: '#e8556d', title: null },
         excel: { label: '表格', dot: '#217346', title: '销售数据汇总-2026.xlsx - Excel' },
         code:  { label: '代码', dot: '#89b4fa', title: 'main.js - Visual Studio Code' },
-        word:  { label: '文档', dot: '#2b579a', title: '季度工作总结.docx - Word' }
+        word:  { label: '文档', dot: '#2b579a', title: '季度工作总结.docx - Word' },
+        note:  { label: '笔记', dot: '#89b4fa', title: 'README.md - Visual Studio Code' }
     };
 
-    var ORDER = ['pink', 'excel', 'code', 'word'];
+    var ORDER = ['pink', 'excel', 'code', 'word', 'note'];
 
     var FAVICON = {
         excel: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%23217346'/><text x='50' y='72' font-size='64' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>X</text></svg>",
         code:  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%231e1e2e'/><text x='50' y='67' font-size='38' font-family='Consolas,monospace' font-weight='bold' text-anchor='middle' fill='%2389b4fa'>&lt;/&gt;</text></svg>",
-        word:  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%232b579a'/><text x='50' y='72' font-size='62' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>W</text></svg>"
+        word:  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%232b579a'/><text x='50' y='72' font-size='62' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'>W</text></svg>",
+        note:  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='14' fill='%231e1e2e'/><text x='50' y='66' font-size='34' font-family='Consolas,monospace' font-weight='bold' text-anchor='middle' fill='%2389b4fa'>md</text></svg>"
     };
 
     var SWATCH = {
         pink: 'linear-gradient(135deg, #ff9a76, #e8556d)',
         excel: '#217346',
         code: '#1e1e2e',
-        word: '#2b579a'
+        word: '#2b579a',
+        note: '#1e1e2e'
     };
 
     var LABEL = {
         pink: '默认 · 粉',
         excel: '摸鱼 · 表格',
         code: '摸鱼 · 代码',
-        word: '摸鱼 · 文档'
+        word: '摸鱼 · 文档',
+        note: '摸鱼 · 笔记'
     };
 
     var iconLink = null;
@@ -107,7 +111,7 @@
         wrap.id = 'theme-switch';
 
         var html = '<button class="theme-btn" id="theme-btn" type="button"' +
-            ' aria-haspopup="menu" aria-expanded="false" title="切换界面主题（Alt + 1~4）">' +
+            ' aria-haspopup="menu" aria-expanded="false" title="切换界面主题（Alt + 1~5）">' +
             '<span class="tb-dot"></span><span class="tb-label">主题</span></button>' +
             '<div class="theme-menu" id="theme-menu" role="menu">';
 
@@ -117,7 +121,7 @@
                 '<span class="tm-swatch" style="background:' + SWATCH[k] + ';"></span>' +
                 LABEL[k] + '</button>';
         }
-        html += '<div class="tm-hint">Alt + 1~4 快速切换<br>选中记忆在本机浏览器</div></div>';
+        html += '<div class="tm-hint">Alt + 1~5 快速切换<br>选中记忆在本机浏览器</div></div>';
         wrap.innerHTML = html;
 
         var host = document.querySelector('.nav-inner');
@@ -172,7 +176,7 @@
             if (e.key === 'Escape') closeMenu();
             /* Alt + 1~4 直接切：老板过来了按 Alt+2，一秒变表格 */
             if (e.altKey && !e.ctrlKey && !e.metaKey) {
-                var byKey = { '1': 'pink', '2': 'excel', '3': 'code', '4': 'word' };
+                var byKey = { '1': 'pink', '2': 'excel', '3': 'code', '4': 'word', '5': 'note' };
                 var target = byKey[e.key];
                 if (target) {
                     e.preventDefault();

@@ -945,7 +945,12 @@ input[type=checkbox]{
       <input class="f-input" id="edit-title" maxlength="60" placeholder="故事标题">
       <label class="f-label">频道（单选，不选则默认「日常分享」）</label>
       <div class="tag-pick" id="edit-tags"></div>
-      <label class="f-label">正文</label>
+      <label class="f-label">正文模式</label>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select class="f-input" id="edit-mode" style="max-width:180px;width:auto" aria-label="正文模式"></select>
+        <button class="btn btn-sm" id="edit-textify" type="button" style="display:none">📄 转为纯文本</button>
+      </div>
+      <label class="f-label" style="margin-top:12px">正文 <span class="hint" id="edit-mode-hint" style="display:inline;font-weight:400"></span></label>
       <textarea class="f-area" id="edit-content" placeholder="故事正文"></textarea>
       <label class="f-label">点赞 / 浏览 / 真实鉴定（可手动修正）</label>
       <div class="f3">
@@ -953,7 +958,7 @@ input[type=checkbox]{
         <input class="f-input" id="edit-views" type="number" min="0" max="99999999" step="1" placeholder="浏览" aria-label="浏览数">
         <input class="f-input" id="edit-real" type="number" min="0" max="99999999" step="1" placeholder="真实鉴定" aria-label="真实鉴定数">
       </div>
-      <p class="hint" style="margin-top:12px">评论不支持编辑。HTML 排版故事保存时会重新走一次净化。</p>
+      <p class="hint" style="margin-top:12px">评论不支持编辑。HTML 排版故事保存时会重新走一次净化；改成纯文本 / Markdown 保存后原始 HTML 文件会被删除。</p>
     </div>
     <div class="modal-foot">
       <button class="btn btn-sm" id="edit-cancel">取消</button>
@@ -1695,6 +1700,31 @@ let editingId = null;
 let editingTags = [];
 let editingHasSource = false;
 let editingOriginal = '';
+let editingOrigMode = 'text';    // 打开弹窗时的模式：text / markdown / html
+let editingMode = 'text';        // 当前下拉选中的模式
+let editingPlainLoaded = false;  // 是否已从 HTML 提取过纯文本
+
+function renderEditMode() {
+    const sel = $('#edit-mode');
+    const opts = [{ v: 'text', t: '纯文本' }, { v: 'markdown', t: 'Markdown' }];
+    if (editingOrigMode === 'html') opts.push({ v: 'html', t: 'HTML 排版' });
+    sel.innerHTML = opts.map(o => '<option value="' + o.v + '">' + o.t + '</option>').join('');
+    sel.value = editingMode;
+    $('#edit-textify').style.display = (editingOrigMode === 'html' && editingMode === 'html') ? '' : 'none';
+    const hint = $('#edit-mode-hint');
+    if (editingMode === 'html') hint.textContent = '· HTML 源码（保存时会重新净化）';
+    else if (editingMode === 'markdown') hint.textContent = '· 支持标题 / **粗体** / 列表 / 引用 / 代码块 / 链接，发布后自动排版';
+    else hint.textContent = '· 纯文本，保留换行与【图N】插图标记';
+}
+
+async function loadEditPlain() {
+    if (editingPlainLoaded) return;
+    const r = await fetch('api.php?route=story_text&id=' + encodeURIComponent(editingId) + '&t=' + Date.now());
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || '提取纯文本失败');
+    $('#edit-content').value = d.text || '';
+    editingPlainLoaded = true;
+}
 
 async function openEdit(id) {
     editingId = id;
@@ -1704,6 +1734,9 @@ async function openEdit(id) {
         const d = await r.json();
         if (!d.ok) throw new Error(d.error || '加载失败');
         const s = d.story;
+        editingOrigMode = s.mode === 'html' ? 'html' : (s.mode === 'markdown' ? 'markdown' : 'text');
+        editingMode = editingOrigMode;
+        editingPlainLoaded = false;
         editingTags = (s.tags || []).filter(t => CH_BY_KEY[t]).slice(0, 1);
         $('#edit-title').value = s.title || '';
         $('#edit-content').value = s.content || '';
@@ -1711,11 +1744,47 @@ async function openEdit(id) {
         $('#edit-likes').value = Number(s.likes || 0);
         $('#edit-views').value = Number(s.views || 0);
         $('#edit-real').value = Number(s.realCount || 0);
+        renderEditMode();
         renderEditTags();
         $('#edit-overlay').classList.add('open');
         document.body.classList.add('locked');
     } catch (e) { toast('打开编辑失败：' + e.message, 'error'); }
 }
+
+$('#edit-mode').addEventListener('change', async function () {
+    if (editingId === null) return;
+    const next = this.value;
+    if (next === editingMode) return;
+    const prev = editingMode;
+    editingMode = next;
+    if (editingOrigMode === 'html') {
+        if (next !== 'html') {
+            try {
+                await loadEditPlain();
+                toast('已提取为纯文本，可继续编辑或改成 Markdown');
+            } catch (e) {
+                editingMode = prev;
+                this.value = prev;
+                toast(e.message, 'error');
+                return;
+            }
+        } else {
+            // 切回 HTML 排版：恢复打开时的 HTML 源码
+            $('#edit-content').value = editingOriginal;
+        }
+    }
+    renderEditMode();
+});
+
+$('#edit-textify').addEventListener('click', async () => {
+    if (editingId === null || editingOrigMode !== 'html') return;
+    try {
+        editingMode = 'text';
+        await loadEditPlain();
+        renderEditMode();
+        toast('已提取为纯文本，保存后生效');
+    } catch (e) { toast(e.message, 'error'); }
+});
 function renderEditTags() {
     const wrap = $('#edit-tags');
     wrap.innerHTML = CHANNELS.map(c =>
@@ -1736,14 +1805,14 @@ $('#edit-save').addEventListener('click', async () => {
     const content = $('#edit-content').value.trim();
     if (!title) { toast('标题不能为空', 'error'); return; }
     if (!content) { toast('正文不能为空', 'error'); return; }
-    if (editingHasSource && content !== editingOriginal) {
-        if (!confirm('这篇故事有原始 HTML 文件存档。\n\n保存修改后原件会被删除，「原文阅读」改为显示你编辑后的正文 ——\n原文件里的样式、脚本和排版会一并丢失，且无法恢复。\n\n确定继续吗？')) return;
+    if (editingHasSource && (content !== editingOriginal || editingMode !== editingOrigMode)) {
+        if (!confirm('这篇故事有原始 HTML 文件存档。\n\n保存修改后原件会被删除，且无法恢复 ——\n原文件里的样式、脚本和排版会一并丢失，保存后按「' + (editingMode === 'markdown' ? 'Markdown' : (editingMode === 'html' ? 'HTML' : '纯文本')) + '」模式展示。\n\n确定继续吗？')) return;
     }
     const btn = $('#edit-save');
     btn.disabled = true;
     try {
         const res = await api({
-            key: getKey(), op: 'update', id: editingId, title, content, tags: editingTags,
+            key: getKey(), op: 'update', id: editingId, title, content, mode: editingMode, tags: editingTags,
             likes: $('#edit-likes').value, views: $('#edit-views').value, realCount: $('#edit-real').value
         }, 'admin_stories');
         toast(res.message || '已保存');

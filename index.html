@@ -6,9 +6,10 @@
     <link rel="icon" href="logo.png">
     <link rel="apple-touch-icon" href="logo.png">
     <title>人生故事屋 - 记录生活里的小事</title>
-    <!-- 全站主题层：变量 + 四套主题 + 切换器样式；脚本负责防闪、注入菜单、Alt+1~4 -->
+    <!-- 全站主题层：变量 + 五套主题 + 切换器样式；脚本负责防闪、注入菜单、Alt+1~5 -->
     <link rel="stylesheet" href="theme.css">
     <script src="theme.js"></script>
+    <script src="md.js"></script>
     <style>
         /* ===== Reset & Base ===== */
         * {
@@ -1871,7 +1872,7 @@
             line-height: 1.2;
         }
 
-        html[data-theme="code"] .meta-theme-btn {
+        :is(html[data-theme="code"], html[data-theme="note"]) .meta-theme-btn {
             display: inline-flex;
         }
 
@@ -2003,6 +2004,51 @@
             font-family: 'Consolas', 'Fira Code', monospace;
             font-size: 13px;
         }
+
+        /* ===== Markdown 故事正文排版 ===== */
+        .modal-content h1 { font-size: 1.5em; margin: .3em 0 .6em; line-height: 1.45; }
+        .modal-content h2 { font-size: 1.3em; margin: 1.1em 0 .5em; line-height: 1.45; }
+        .modal-content h3 { font-size: 1.14em; margin: 1em 0 .45em; line-height: 1.45; }
+        .modal-content h4 { font-size: 1.04em; margin: .9em 0 .4em; line-height: 1.45; }
+        .modal-content p { margin: .5em 0; }
+        .modal-content ul, .modal-content ol { margin: .5em 0; padding-left: 1.6em; }
+        .modal-content li { margin: .2em 0; }
+        .modal-content hr { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+        .modal-content code {
+            font-family: 'Consolas', 'SF Mono', 'Fira Code', monospace;
+            font-size: .92em; background: var(--surface-3); padding: 1px 5px; border-radius: 4px;
+        }
+        .modal-content pre code { background: none; padding: 0; }
+        .modal-content a { color: var(--primary); word-break: break-all; }
+
+        /* ===== 「文本化」阅读：HTML 故事提取出的纯文本 ===== */
+        .plain-reader {
+            margin: 0;
+            padding: 18px 20px;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-family: 'Cascadia Code', 'Consolas', 'SF Mono', 'Menlo', 'Microsoft YaHei', monospace;
+            font-size: 14px;
+            line-height: 1.95;
+            color: var(--text);
+            white-space: pre-wrap;
+            word-break: break-word;
+            overflow-x: auto;
+        }
+        /* 摸鱼·笔记主题：文本化页面像编辑器里打开的纯文本文件 */
+        html[data-theme="note"] .plain-reader {
+            background: var(--surface-5);
+            border-radius: 6px;
+            border-left: 3px solid var(--primary);
+        }
+        .plain-loading {
+            padding: 32px 0;
+            text-align: center;
+            color: var(--text-lighter);
+            font-size: 14px;
+        }
+        .meta-plain-btn { cursor: pointer; font-family: inherit; line-height: 1.2; }
 
         .modal-actions {
             display: flex;
@@ -3232,6 +3278,23 @@
         });
     }
 
+    /** Markdown 正文 → HTML：渲染后用插图替换【图N】 */
+    function renderBodyMarkdown(s) {
+        const imgs = Array.isArray(s.images) ? s.images : [];
+        const fig = n => {
+            const f = imgs[Number(n) - 1];
+            if (!f) return '';
+            return '<figure class="story-figure"><img src="api.php?route=story_img&f='
+                + encodeURIComponent(f) + '" alt="" loading="lazy"></figure>';
+        };
+        let src = String(s.content || '').replace(/【图(\d+)】/g, (m, n) =>
+            imgs[Number(n) - 1] ? '\n\n@@STORYFIG' + n + '@@\n\n' : m);
+        let html = window.SiteMarkdown ? SiteMarkdown.render(src) : nl2br(esc(src));
+        html = html.replace(/<p>\s*@@STORYFIG(\d+)@@\s*<\/p>/g, (m, n) => fig(n))
+            .replace(/@@STORYFIG(\d+)@@/g, (m, n) => fig(n));
+        return html.replace(/【图(\d+)】/g, (m, n) => imgs[Number(n) - 1] ? fig(n) : m);
+    }
+
     function fmtNum(n) {
         n = Number(n) || 0;
         if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, '') + 'w';
@@ -3808,21 +3871,76 @@ const state = { filter: 'new', page: 1, perPage: 6, loading: false, hasMore: fal
 
     function bindStoryThemeBtn(s) {
         const btn = modalBody.querySelector('#story-theme-btn');
-        const frame = modalBody.querySelector('#story-frame');
-        if (!btn || !frame) return;
+        if (!btn) return;
         syncStoryThemeBtn(btn);
         btn.addEventListener('click', () => {
             try { localStorage.setItem(STORY_FOLLOW_KEY, storyFollowTheme() ? '0' : '1'); } catch (e) { /* 隐私模式忽略 */ }
             syncStoryThemeBtn(btn);
-            frame.src = storyFrameUrl(s);
+            const frame = modalBody.querySelector('#story-frame');
+            if (frame) frame.src = storyFrameUrl(s);
             toast(storyFollowTheme() ? '🌙 已按深色主题调暗' : '☀️ 已恢复原始亮度');
         });
     }
 
-    // 切主题时让详情弹窗里的 iframe 同步换色（只影响弹窗，「原文阅读」始终是原件）
+    // 正在打开的故事的「文本化 / 原版」视图切换器（仅 HTML 故事；切主题时也会调用）
+    let storyPlainSync = null;
+
+    /** HTML 故事：📄 文本化（走 route=story_text 抽取纯文本）↔ 🖼️ 原版（沙箱 iframe） */
+    function bindStoryPlainBtn(s) {
+        const btn = modalBody.querySelector('#story-plain-btn');
+        const bodyEl = modalBody.querySelector('.modal-content');
+        const themeBtn = modalBody.querySelector('#story-theme-btn');
+        if (!btn || !bodyEl) return;
+        let plainOn = currentSiteTheme() === 'note';   // 摸鱼·笔记主题默认文本化
+        let plainText = '';
+        let loading = false;
+        const syncBtn = () => {
+            btn.textContent = plainOn ? '🖼️ 原版' : '📄 文本化';
+            btn.title = plainOn ? '回到作者原始排版（HTML 沙箱渲染）' : '把这篇 HTML 排版故事转成纯文本阅读';
+            if (themeBtn) themeBtn.style.display = plainOn ? 'none' : '';
+        };
+        const render = () => {
+            syncBtn();
+            if (!plainOn) {
+                if (bodyEl.querySelector('#story-frame')) return;   // 初始就是 iframe，不重复加载
+                bodyEl.innerHTML = '<iframe id="story-frame" class="story-iframe" src="'
+                    + esc(storyFrameUrl(s)) + '" sandbox="allow-scripts" loading="lazy" title="故事原文"></iframe>';
+                return;
+            }
+            if (plainText) {
+                bodyEl.innerHTML = '<pre class="plain-reader">' + esc(plainText) + '</pre>';
+                return;
+            }
+            bodyEl.innerHTML = '<div class="plain-loading">正在文本化…</div>';
+            if (loading) return;
+            loading = true;
+            fetch('api.php?route=story_text&id=' + encodeURIComponent(s.id) + '&t=' + encodeURIComponent(s.createdAt || 0))
+                .then(r => r.json())
+                .then(d => {
+                    loading = false;
+                    if (!d || !d.ok) throw new Error((d && d.error) || '文本化失败');
+                    plainText = d.text || '';
+                    if (currentStory && currentStory.id === s.id && plainOn) {
+                        bodyEl.innerHTML = '<pre class="plain-reader">' + esc(plainText) + '</pre>';
+                    }
+                })
+                .catch(e => {
+                    loading = false;
+                    if (currentStory && currentStory.id === s.id && plainOn) {
+                        bodyEl.innerHTML = '<div class="plain-loading">文本化失败：' + esc(e.message || '请稍后再试') + '</div>';
+                    }
+                });
+        };
+        btn.addEventListener('click', () => { plainOn = !plainOn; render(); });
+        storyPlainSync = () => { plainOn = currentSiteTheme() === 'note'; render(); };
+        render();
+    }
+
+    // 切主题时让详情弹窗里的 iframe / 文本化视图同步（「原文阅读」始终是原件）
     document.addEventListener('site-theme-change', () => {
         if (!overlay.classList.contains('open')) return;
         if (!currentStory || currentStory.mode !== 'html') return;
+        if (typeof storyPlainSync === 'function') storyPlainSync();
         if (!storyFollowTheme()) return;
         const frame = modalBody.querySelector('#story-frame');
         if (frame) frame.src = storyFrameUrl(currentStory);
@@ -3845,9 +3963,13 @@ const state = { filter: 'new', page: 1, perPage: 6, loading: false, hasMore: fal
         const themeFollow = storyFollowTheme();
         // HTML 沙箱故事：关闭弹窗背景模糊，减轻用户滤镜叠加导致的卡顿
         overlay.classList.toggle('no-blur', isHtmlMode);
+        // 摸鱼·笔记主题默认直接显示文本化视图，避免先加载一遍 iframe 再被替换
+        const plainByDefault = isHtmlMode && currentSiteTheme() === 'note';
         const contentHtml = isHtmlMode
-            ? '<iframe id="story-frame" class="story-iframe" src="' + esc(storyFrameUrl(s)) + '" sandbox="allow-scripts" loading="lazy" title="故事原文"></iframe>'
-            : renderBodyText(s);
+            ? (plainByDefault
+                ? '<div class="plain-loading">正在文本化…</div>'
+                : '<iframe id="story-frame" class="story-iframe" src="' + esc(storyFrameUrl(s)) + '" sandbox="allow-scripts" loading="lazy" title="故事原文"></iframe>')
+            : (s.mode === 'markdown' ? renderBodyMarkdown(s) : renderBodyText(s));
         // 楼中楼回复：两级结构（一级评论 + 扁平回复列表，支持折叠），渲染函数为模块级
         currentStory = s;
 
@@ -3863,6 +3985,7 @@ const state = { filter: 'new', page: 1, perPage: 6, loading: false, hasMore: fal
                     </div>
                 </div>
                 ${isHtmlMode ? '<button type="button" class="meta-read-btn meta-theme-btn' + (themeFollow ? ' on' : '') + '" id="story-theme-btn" title="深色主题下已把故事页整体调暗；点一下看作者原稿的原始亮度">' + (themeFollow ? '🌙 跟随主题' : '☀️ 原始亮度') + '</button>' : ''}
+                ${isHtmlMode ? '<button type="button" class="meta-read-btn meta-plain-btn" id="story-plain-btn" title="把这篇 HTML 排版故事转成纯文本阅读">📄 文本化</button>' : ''}
                 ${isHtmlMode ? '<a class="meta-read-btn" href="' + esc(srcUrl) + '" target="_blank" rel="noopener" title="在新标签页打开你上传的原始 HTML 文件">📖 原文阅读</a>' : ''}
                 <div class="story-time">👁️ ${fmtNum(s.views)} 阅读</div>
             </div>
@@ -3925,7 +4048,9 @@ const state = { filter: 'new', page: 1, perPage: 6, loading: false, hasMore: fal
             });
         }
         modalBody.querySelector('#comment-submit').addEventListener('click', () => submitComment(s.id));
+        storyPlainSync = null;
         bindStoryThemeBtn(s);   // 「跟随主题 / 作者原样」开关
+        if (isHtmlMode) bindStoryPlainBtn(s);   // 「文本化 / 原版」开关
         bindCommentForm();   // 表情面板 / 选图 / 粘贴（DOM 每次重建，必须重绑）
         bindImageZoom();     // 正文与评论里的图点击放大
 
