@@ -2022,6 +2022,8 @@
         .modal-content a { color: var(--primary); word-break: break-all; }
 
         /* ===== 「文本化」阅读：HTML 故事提取出的纯文本 ===== */
+        /* ⚠️ 必须带 .modal-content pre 前缀：否则会被上方的 .modal-content pre（深色代码块样式）按优先级压掉 */
+        .modal-content pre.plain-reader,
         .plain-reader {
             margin: 0;
             padding: 18px 20px;
@@ -2037,10 +2039,12 @@
             overflow-x: auto;
         }
         /* 笔记主题（纯白 / 深色）：文本化页面像编辑器里打开的纯文本文件 */
+        :is(html[data-theme="note"], html[data-theme="notedark"]) .modal-content pre.plain-reader,
         :is(html[data-theme="note"], html[data-theme="notedark"]) .plain-reader {
             background: var(--surface-5);
             border-radius: 6px;
             border-left: 3px solid var(--primary);
+            color: var(--text);
         }
         .plain-loading {
             padding: 32px 0;
